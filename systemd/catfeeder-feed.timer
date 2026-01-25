@@ -1,0 +1,10 @@
+[Unit]
+Description=Feed cat on schedule
+Requires=catfeeder-feed.service
+
+[Timer]
+Unit=catfeeder-feed.service
+OnCalendar=*-*-* 03:00:00
+
+[Install]
+WantedBy=timers.target

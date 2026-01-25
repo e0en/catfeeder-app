@@ -1,0 +1,6 @@
+[Unit]
+Description=Trigger cat feeder
+
+[Service]
+Type=oneshot
+ExecStart=/usr/bin/curl -s http://localhost:8000/feed
