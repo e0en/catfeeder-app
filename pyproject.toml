@@ -1,25 +1,28 @@
-[tool.poetry]
+[project]
 name = "catfeeder-app"
 version = "0.1.0"
-description = "An web app for my automatic cat feeder"
-authors = ["Yoonseop Kang <e0engoon@gmail.com>"]
-license = "GPLv3"
+description = "A web app for my automatic cat feeder"
+authors = [{ name = "Yoonseop Kang", email = "e0engoon@gmail.com" }]
+license = "GPL-3.0-or-later"
 readme = "README.md"
-packages = [{ include = "catfeeder" }]
+requires-python = ">=3.12"
+dependencies = [
+    "fastapi>=0.110.0",
+    "uvicorn>=0.28.0",
+    "aiohttp>=3.9.3",
+    "aiosqlite>=0.20.0",
+]
 
-[tool.poetry.dependencies]
-python = "^3.12"
-fastapi = "^0.110.0"
-uvicorn = "^0.28.0"
-aiohttp = "^3.9.3"
-aiosqlite = "^0.20.0"
-
-[tool.poetry.group.dev.dependencies]
-ruff = "^0.3.3"
-ruff-lsp = "^0.0.53"
-black = "^24.3.0"
-pre-commit = "^3.6.2"
+[dependency-groups]
+dev = [
+    "ruff>=0.3.3",
+    "ty>=0.0.1a6",
+    "pre-commit>=3.6.2",
+]
 
 [build-system]
-requires = ["poetry-core"]
-build-backend = "poetry.core.masonry.api"
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["catfeeder"]
