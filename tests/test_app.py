@@ -1,8 +1,11 @@
 from http import HTTPStatus
 
 from fastapi.testclient import TestClient
+from freezegun import freeze_time
 
 from tests.conftest import MockFeedRepository, MockHttpClient
+
+FROZEN_TIME = "2024-02-15T12:00:00+00:00"
 
 
 def test_feed_success_logs_time(
@@ -40,19 +43,37 @@ def test_log_adds_feed_time(
     assert len(mock_repo.feeds) == 1
 
 
+@freeze_time(FROZEN_TIME)
 def test_times_returns_feeds_newest_first(
     client: TestClient,
     mock_repo: MockFeedRepository,
 ) -> None:
-    mock_repo.feeds = ["2024-01-01T00:00:00", "2024-01-02T00:00:00"]
+    mock_repo.feeds = ["2024-02-01T00:00:00+00:00", "2024-02-10T00:00:00+00:00"]
 
     response = client.get("/times")
 
     assert response.status_code == HTTPStatus.OK
     data = response.json()
-    assert data["feed_times"] == ["2024-01-02T00:00:00", "2024-01-01T00:00:00"]
+    assert data["feed_times"] == [
+        "2024-02-10T00:00:00+00:00",
+        "2024-02-01T00:00:00+00:00",
+    ]
 
 
+@freeze_time(FROZEN_TIME)
+def test_times_excludes_feeds_older_than_one_month(
+    client: TestClient,
+    mock_repo: MockFeedRepository,
+) -> None:
+    mock_repo.feeds = ["2024-01-01T00:00:00+00:00", "2024-02-01T00:00:00+00:00"]
+
+    response = client.get("/times")
+
+    assert response.status_code == HTTPStatus.OK
+    assert response.json()["feed_times"] == ["2024-02-01T00:00:00+00:00"]
+
+
+@freeze_time(FROZEN_TIME)
 def test_times_returns_empty_list_when_no_feeds(
     client: TestClient,
     mock_repo: MockFeedRepository,

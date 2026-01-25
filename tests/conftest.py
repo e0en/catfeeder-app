@@ -28,8 +28,9 @@ class MockFeedRepository:
     async def insert(self, time: str) -> None:
         self.feeds.append(time)
 
-    async def get_all(self) -> list[str]:
-        return list(reversed(self.feeds))
+    async def get_since(self, cutoff: str) -> list[str]:
+        filtered = [t for t in self.feeds if t >= cutoff]
+        return list(reversed(filtered))
 
 
 @pytest.fixture

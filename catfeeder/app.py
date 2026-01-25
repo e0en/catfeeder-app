@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from datetime import UTC, datetime
+from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
 from fastapi import FastAPI, HTTPException
@@ -60,9 +60,13 @@ async def write_log():
     await _feed_repo.insert(now)
 
 
+DAYS_IN_MONTH = 30
+
+
 @app.get("/times")
 async def get_times():
-    times = await _feed_repo.get_all()
+    cutoff = datetime.now(tz=UTC) - timedelta(days=DAYS_IN_MONTH)
+    times = await _feed_repo.get_since(cutoff.isoformat())
     return {"feed_times": times}
 
 

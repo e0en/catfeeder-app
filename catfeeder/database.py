@@ -7,7 +7,7 @@ from catfeeder import secret
 
 SQL_CREATE_TABLE = "CREATE TABLE IF NOT EXISTS feeds (time TEXT)"
 SQL_INSERT_FEED = "INSERT INTO feeds (time) VALUES (?)"
-SQL_SELECT_FEEDS = "SELECT time FROM feeds ORDER BY time DESC"
+SQL_SELECT_FEEDS_SINCE = "SELECT time FROM feeds WHERE time >= ? ORDER BY time DESC"
 
 
 class FeedRepository(Protocol):
@@ -15,7 +15,7 @@ class FeedRepository(Protocol):
 
     async def insert(self, time: str) -> None: ...
 
-    async def get_all(self) -> list[str]: ...
+    async def get_since(self, cutoff: str) -> list[str]: ...
 
 
 class SqliteFeedRepository:
@@ -32,9 +32,9 @@ class SqliteFeedRepository:
             await db.execute(SQL_INSERT_FEED, (time,))
             await db.commit()
 
-    async def get_all(self) -> list[str]:
+    async def get_since(self, cutoff: str) -> list[str]:
         async with aiosqlite.connect(self._db_path) as db:
-            async with db.execute(SQL_SELECT_FEEDS) as cursor:
+            async with db.execute(SQL_SELECT_FEEDS_SINCE, (cutoff,)) as cursor:
                 rows = await cursor.fetchall()
         return [row[0] for row in rows]
 
