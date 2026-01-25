@@ -1,39 +1,52 @@
 from contextlib import asynccontextmanager
-from datetime import datetime, UTC
+from datetime import UTC, datetime
+from http import HTTPStatus
 
-import aiohttp
-import aiosqlite
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from catfeeder import secret
+from catfeeder.database import FeedRepository, feed_repository
+from catfeeder.http_client import HttpClient, http_client
+
+STATIC_DIR = "static"
+STATIC_ROUTE = "/static"
+INDEX_HTML = "static/index.html"
 
 
-async def create_db():
-    async with aiosqlite.connect(secret.DB_FILE) as db:
-        await db.execute("CREATE TABLE IF NOT EXISTS feeds (time TEXT)")
-        await db.commit()
+_http_client: HttpClient = http_client
+_feed_repo: FeedRepository = feed_repository
+
+
+def set_dependencies(
+    http: HttpClient | None = None,
+    repo: FeedRepository | None = None,
+) -> None:
+    global _http_client, _feed_repo
+    if http is not None:
+        _http_client = http
+    if repo is not None:
+        _feed_repo = repo
 
 
 @asynccontextmanager
 async def lifespan(_: FastAPI):
-    await create_db()
+    await _feed_repo.create_table()
     yield
 
 
 app = FastAPI(lifespan=lifespan)
-app.mount("/static", StaticFiles(directory="static"), name="static")
+app.mount(STATIC_ROUTE, StaticFiles(directory=STATIC_DIR), name="static")
 
 
 @app.get("/feed")
 async def feed():
-    async with aiohttp.request("GET", secret.ENDPOINT) as response:
-        if response.status == 200:
-            await write_log()
-            return {}
-        else:
-            raise HTTPException(status_code=response.status)
+    status = await _http_client.get(secret.ENDPOINT)
+    if status == HTTPStatus.OK:
+        await write_log()
+        return {}
+    raise HTTPException(status_code=status)
 
 
 @app.get("/log")
@@ -44,19 +57,15 @@ async def add_log():
 
 async def write_log():
     now = datetime.now(tz=UTC).isoformat()
-    async with aiosqlite.connect(secret.DB_FILE) as db:
-        await db.execute("INSERT INTO feeds (time) VALUES (?)", (now,))
-        await db.commit()
+    await _feed_repo.insert(now)
 
 
 @app.get("/times")
 async def get_times():
-    async with aiosqlite.connect(secret.DB_FILE) as db:
-        async with db.execute("SELECT time FROM feeds ORDER BY time DESC") as cursor:
-            times = await cursor.fetchall()
-    return {"feed_times": [t[0] for t in times]}
+    times = await _feed_repo.get_all()
+    return {"feed_times": times}
 
 
 @app.get("/")
 async def main():
-    return FileResponse("static/index.html")
+    return FileResponse(INDEX_HTML)
