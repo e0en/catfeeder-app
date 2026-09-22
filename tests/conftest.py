@@ -1,8 +1,9 @@
 from http import HTTPStatus
-from typing import Generator
+from collections.abc import AsyncGenerator
 
+import httpx
 import pytest
-from fastapi.testclient import TestClient
+import pytest_asyncio
 
 from catfeeder import app as app_module
 
@@ -10,10 +11,13 @@ from catfeeder import app as app_module
 class MockHttpClient:
     def __init__(self, status: int = HTTPStatus.OK) -> None:
         self.status = status
+        self.error: Exception | None = None
         self.calls: list[str] = []
 
     async def get(self, url: str) -> int:
         self.calls.append(url)
+        if self.error is not None:
+            raise self.error
         return self.status
 
 
@@ -43,11 +47,14 @@ def mock_repo() -> MockFeedRepository:
     return MockFeedRepository()
 
 
-@pytest.fixture
-def client(
+@pytest_asyncio.fixture
+async def client(
     mock_http: MockHttpClient,
     mock_repo: MockFeedRepository,
-) -> Generator[TestClient, None, None]:
+) -> AsyncGenerator[httpx.AsyncClient, None]:
     app_module.set_dependencies(http=mock_http, repo=mock_repo)
-    with TestClient(app_module.app) as c:
+    transport = httpx.ASGITransport(app=app_module.app)
+    async with httpx.AsyncClient(
+        transport=transport, base_url="http://testserver"
+    ) as c:
         yield c

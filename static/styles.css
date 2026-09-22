@@ -100,6 +100,24 @@ button {
   border: 1px solid black;
 }
 
+button:disabled {
+  cursor: wait;
+  opacity: 0.65;
+}
+
+.feed-status {
+  min-height: 1.5em;
+  margin-top: 1em;
+}
+
+.feed-status[data-state='error'] {
+  color: #a40000;
+}
+
+.feed-status[data-state='success'] {
+  color: #006b24;
+}
+
 .footer {
   padding-top: 2em;
 }

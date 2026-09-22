@@ -2,6 +2,7 @@ from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 
+import aiohttp
 from fastapi import FastAPI, HTTPException
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
@@ -42,11 +43,32 @@ app.mount(STATIC_ROUTE, StaticFiles(directory=STATIC_DIR), name="static")
 
 @app.get("/feed")
 async def feed():
-    status = await _http_client.get(secret.ENDPOINT)
+    try:
+        status = await _http_client.get(secret.ENDPOINT)
+    except TimeoutError as error:
+        raise HTTPException(
+            status_code=HTTPStatus.GATEWAY_TIMEOUT,
+            detail=(
+                "급식기 응답 시간이 초과되었습니다. "
+                "급식기의 전원과 네트워크 연결을 확인한 후 다시 시도하세요."
+            ),
+        ) from error
+    except aiohttp.ClientConnectionError as error:
+        raise HTTPException(
+            status_code=HTTPStatus.SERVICE_UNAVAILABLE,
+            detail=(
+                "급식기에 연결할 수 없습니다. "
+                "급식기의 전원과 네트워크 연결을 확인한 후 다시 시도하세요."
+            ),
+        ) from error
+
     if status == HTTPStatus.OK:
         await write_log()
         return {}
-    raise HTTPException(status_code=status)
+    raise HTTPException(
+        status_code=status,
+        detail=f"급식기가 HTTP {status} 응답을 반환했습니다. 급식 요청이 완료되지 않았습니다.",
+    )
 
 
 @app.get("/log")
