@@ -4,7 +4,6 @@ import aiosqlite
 
 from catfeeder import secret
 
-
 SQL_CREATE_TABLE = "CREATE TABLE IF NOT EXISTS feeds (time TEXT)"
 SQL_INSERT_FEED = "INSERT INTO feeds (time) VALUES (?)"
 SQL_SELECT_FEEDS_SINCE = "SELECT time FROM feeds WHERE time >= ? ORDER BY time DESC"
@@ -33,9 +32,11 @@ class SqliteFeedRepository:
             await db.commit()
 
     async def get_since(self, cutoff: str) -> list[str]:
-        async with aiosqlite.connect(self._db_path) as db:
-            async with db.execute(SQL_SELECT_FEEDS_SINCE, (cutoff,)) as cursor:
-                rows = await cursor.fetchall()
+        async with (
+            aiosqlite.connect(self._db_path) as db,
+            db.execute(SQL_SELECT_FEEDS_SINCE, (cutoff,)) as cursor,
+        ):
+            rows = await cursor.fetchall()
         return [row[0] for row in rows]
 
 

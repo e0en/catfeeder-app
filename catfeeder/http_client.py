@@ -2,7 +2,6 @@ from typing import Protocol
 
 import aiohttp
 
-
 # Five seconds keeps the control responsive while allowing a local Wi-Fi device
 # enough time to accept and answer a simple command.
 REQUEST_TIMEOUT_SECONDS = 5
