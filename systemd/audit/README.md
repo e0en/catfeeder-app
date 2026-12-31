@@ -32,6 +32,43 @@ incomplete, even if another check found issues. Investigate other service
 errors separately. Treat scanner matches as leads for review. Confirm
 affected versions, platform and available fixes before changing production.
 
+## Review Arch findings
+
+The local `systemd/audit/reviews/*.json` files contain this host's package
+inventory and evidence. They are excluded from Git. Back them up privately.
+With no reviews, every Arch finding is reported. The installer validates and
+copies the files into the root-owned audit installation. After editing them,
+run `bash scripts/install-audit.sh --check` and then
+`bash scripts/install-audit.sh --apply` to refresh the timer and run a scan.
+
+Each file contains an array of reviews. Group CVEs only when the evidence
+covers every listed issue. Record the exact version from `pacman -Q`, the
+upstream release or patch, evidence links and a local review date. Use
+`fixed` only for verified fixes. The other statuses (`open`, `uncertain`
+and `unaffected`) remain visible. This illustrative entry suppresses nothing.
+
+```json
+[
+  {
+    "package": "example",
+    "version": "1.2-3",
+    "cves": ["CVE-2025-1234"],
+    "status": "uncertain",
+    "reason": "No upstream fix confirmed for this build.",
+    "sources": ["https://example.org/advisory"],
+    "review_by": "2027-01-14"
+  }
+]
+```
+
+A fix stops suppressing a finding on the review date or when the installed
+version changes. Linux reviews also require the matching running kernel.
+The systemd coredump review requires a kernel with pidfd support and the
+active `%F` core pattern. Duplicate or malformed reviews fail the scan.
+Inspect the original findings with
+`/opt/catfeeder-audit/bin/arch-audit --show-cve`. The exception list has
+no effect on Python, Go or GitHub checks.
+
 ## Install or refresh
 
 Run from the repository root as the checkout owner on the Arch Linux host.
