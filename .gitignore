@@ -1,3 +1,6 @@
 catfeeder/secret.py
 /**/__pycache__
 /**/*.db
+
+# Local package inventory and host-specific CVE reviews
+/systemd/audit/reviews/
