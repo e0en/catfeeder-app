@@ -1,0 +1,44 @@
+[Unit]
+Description=Cat feeder web server
+After=network.target
+
+[Service]
+Type=exec
+User=catfeeder
+Group=catfeeder
+WorkingDirectory=/opt/catfeeder
+ExecStart=/opt/catfeeder/python/bin/python3 -I -B -m uvicorn catfeeder.app:app --app-dir /opt/catfeeder --host 0.0.0.0 --port 8000
+Restart=on-failure
+RestartSec=2
+StateDirectory=catfeeder
+StateDirectoryMode=0700
+UMask=0077
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectClock=yes
+ProtectHostname=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_UNIX
+RestrictNamespaces=yes
+RestrictRealtime=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes
+SystemCallArchitectures=native
+SystemCallFilter=@system-service
+SystemCallErrorNumber=EPERM
+MemoryDenyWriteExecute=yes
+IPAddressDeny=any
+IPAddressAllow=localhost
+IPAddressAllow=@FEEDER_IPV4@
+
+[Install]
+WantedBy=multi-user.target
