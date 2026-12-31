@@ -38,11 +38,8 @@ audit_go() {
 
 audit_arch() {
     # arch-audit succeeds even when it lists vulnerable packages.
-    timeout -k 5s 4m arch-audit --color never --show-cve >"$report" || return 2
-    if [[ -s $report ]]; then
-        cat "$report" || return 2
-        return 1
-    fi
+    timeout -k 5s 4m arch-audit --json >"$report" || return 2
+    python3 -IB "$(dirname "$0")/review_arch.py" <"$report"
 }
 
 result=0

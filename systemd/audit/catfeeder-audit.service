@@ -18,7 +18,7 @@ WorkingDirectory=/run/catfeeder-audit
 Environment=HOME=/run/catfeeder-audit XDG_CACHE_HOME=/run/catfeeder-audit/.cache
 Environment=PATH=/opt/catfeeder-audit/bin:/opt/catfeeder-audit/venv/bin:/usr/bin
 Environment=PYTHONDONTWRITEBYTECODE=1 GOMAXPROCS=2 TOKIO_WORKER_THREADS=2
-ExecStart=/usr/bin/bash /opt/catfeeder-audit/audit-system.sh
+ExecStart=/usr/bin/bash /opt/catfeeder-audit/scripts/audit-system.sh
 TimeoutStartSec=15min
 MemoryMax=512M
 TasksMax=64

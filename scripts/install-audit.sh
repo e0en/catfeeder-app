@@ -34,7 +34,10 @@ if [[ $action == --remove ]]; then
 fi
 
 # Copy only the two executables, pip-audit's relocatable environment and the scanner.
-sources=("$tools"/bin/{arch-audit,govulncheck} "$tools"/venv/{lib,bin/pip-audit,pyvenv.cfg}
+reviews=systemd/audit/reviews
+shopt -s nullglob
+files=("$reviews"/*.json)
+sources=("${files[@]}" scripts/review_arch.py "$tools"/bin/{arch-audit,govulncheck} "$tools"/venv/{lib,bin/pip-audit,pyvenv.cfg}
     scripts/audit-system.sh systemd/audit/"$name".{service,timer})
 unsafe=$(find "${sources[@]}" \( ! -uid "$UID" -o -perm /7022 -o ! \( -type d -o -type f \) \) -print -quit)
 [[ -z $unsafe ]] || { echo "Unsafe tool or source file: $unsafe" >&2; exit 1; }
@@ -53,7 +56,12 @@ install -m755 "$tools"/bin/{arch-audit,govulncheck} "$stage/bin/"
 install -m755 "$tools/venv/bin/pip-audit" "$stage/venv/bin/"
 ln -s /usr/bin/python "$stage/venv/bin/python"
 cp -R "$tools"/venv/{lib,pyvenv.cfg} "$stage/venv/"
-install -m644 scripts/audit-system.sh "$stage/"
+mkdir -p "$stage/scripts" "$stage/$reviews"
+install -m644 scripts/{audit-system.sh,review_arch.py} "$stage/scripts/"
+if (( ${#files[@]} )); then
+    install -m644 "${files[@]}" "$stage/$reviews/"
+fi
+python3 -IB "$stage/scripts/review_arch.py" --check
 touch "$stage/.managed"
 export PYTHONDONTWRITEBYTECODE=1
 "$stage/bin/arch-audit" --version

@@ -10,21 +10,21 @@ from pathlib import Path
 import pytest
 
 SCRIPT = Path(__file__).parents[1] / "scripts" / "audit-system.sh"
-ARCH = '[{"packages":["example"],"severity":"High","issues":["CVE-2025-1234"]}]'
 CLEAN = '{"dependencies":[{"name":"pkg","version":"1","vulns":[]}]}'
+ARCH = '[{"packages":["example"],"severity":"High","issues":["CVE-2025-1234"]}]'
 FINDING = '{"dependencies":[{"name":"pkg","version":"1","vulns":[{"id":"CVE-test","fix_versions":["2"]}]}]}'
 
 
 @pytest.mark.parametrize(
     "report,pip_status,go_status,arch_report,arch_status,expected",
     [
-        (CLEAN, 0, 0, "", 0, 0),
-        (FINDING, 1, 0, "", 0, 1),
-        (CLEAN, 0, 3, "", 0, 1),
-        (CLEAN, 0, 0, "nginx CVE-test", 0, 1),
-        ("", 1, 3, "nginx CVE-test", 0, 2),
-        ('{"dependencies":[]}', 0, 0, "", 0, 2),
-        (FINDING, 1, 1, "", 0, 2),
+        (CLEAN, 0, 0, "[]", 0, 0),
+        (FINDING, 1, 0, "[]", 0, 1),
+        (CLEAN, 0, 3, "[]", 0, 1),
+        (CLEAN, 0, 0, ARCH, 0, 1),
+        ("", 1, 3, ARCH, 0, 2),
+        ('{"dependencies":[]}', 0, 0, "[]", 0, 2),
+        (FINDING, 1, 1, "[]", 0, 2),
         (CLEAN, 0, 0, "", 1, 2),
     ],
 )
@@ -41,6 +41,7 @@ def test_audit_exit_status(
     packages.mkdir()
     for name, output, status in [
         ("pip-audit", report, pip_status),
+        ("pacman", "example 1.2-3", 0),
         ("govulncheck", "", go_status),
         ("arch-audit", arch_report, arch_status),
     ]:
