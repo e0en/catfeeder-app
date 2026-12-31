@@ -72,11 +72,10 @@ A second click is a **new** command, even after a timeout.
 
 Public feed requests must carry a single HTTPS `Origin` matching the public
 host configured in `catfeeder/app.py`. Preserve the public Host in nginx.
-Direct loopback
-The optional timer
-unit supplies it explicitly. A missing or mismatched origin returns 403
-before the daemon contacts the motor. Origin checks protect browser requests
-but do not authenticate callers.
+Direct loopback requests use the local HTTP origin, including the port.
+The optional timer supplies it explicitly. A missing or mismatched origin
+returns 403 before the daemon contacts the motor. Origin checks protect
+browser requests but do not authenticate callers.
 
 The page loads scripts and styles from its own origin and cannot be framed.
 Page and API responses use `Cache-Control: no-store`. Static assets keep
