@@ -10,8 +10,8 @@ confirm that food reached the bowl.
 | Layer | Protection in production |
 | --- | --- |
 | Cloudflare Access | Google sign-in and an allowlist of individual email addresses protect the feeder path and its children. |
-| nginx | Before proxying a request, nginx asks a separate service to verify the signed Access token. Direct requests without a valid token receive 403. |
-| Web daemon | A dedicated system account runs the app with no Linux capabilities, read-only application files, private temporary storage and a private database directory. |
+| nginx | Before proxying a request, nginx asks a separate service to verify the signed Access token. Only the verifier and nginx worker group have access to the verification socket. Direct requests without a valid token receive 403. |
+| Web daemon | A dedicated system account runs the app with no Linux capabilities, hidden home directories, read-only application files, private temporary storage and a private database directory. |
 | Local network | systemd denies IP traffic except loopback and the feeder address. The device reports physical button presses directly to port 8000 without a browser login. |
 
 Keep port 8000 off the public Internet. Requests to that port skip both
@@ -62,6 +62,30 @@ curl -qfsS -o /dev/null http://127.0.0.1:8000/times
 
 Never use `/feed`, `/log`, or the device URL as a health check. If a web
 request times out, check the bowl before retrying. The motor may have run.
+
+## One-time upgrade of installed services
+
+**Production already has these restrictions.** For an existing installation
+with both services running, use the [upgrade script](scripts/harden-system.sh)
+from the repository root as the checkout owner. It expects the nginx worker
+user and group `http`, a synced virtual environment, Go, nftables and
+unprivileged user namespaces.
+
+1. Run `bash scripts/harden-system.sh --check`. It builds the verifier and
+   tests a web command, a button report and outbound denials in an isolated
+   network namespace with a mock device and temporary database.
+2. Run `bash scripts/harden-system.sh --apply` once with sudo available.
+   The script backs up the verifier binary and unit, installs the firewall
+   rules and service limits, and restarts only the verifier. Web requests
+   may fail briefly. The app, firmware and live database stay in place.
+3. Check the services above and confirm an allowed account can view the
+   history. The script attempts to restore the previous settings if its
+   post-install checks fail.
+
+To undo this upgrade before any subsequent service changes, run
+`bash scripts/harden-system.sh --rollback`. It restores the verifier from
+`/var/backups/catfeeder-before-hardening` and removes the daemon drop-in
+and dedicated nftables table. This also removes the new restrictions.
 
 ## API in this checkout
 
