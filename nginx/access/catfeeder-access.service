@@ -9,6 +9,10 @@ DynamicUser=yes
 Group=http
 RuntimeDirectoryMode=0750
 UMask=0117
+MemoryMax=128M
+CPUQuota=25%
+TasksMax=32
+Environment=GOMAXPROCS=2
 RuntimeDirectory=catfeeder-access
 EnvironmentFile=/etc/catfeeder-access.env
 ExecStart=/usr/local/libexec/catfeeder-access

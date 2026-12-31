@@ -24,6 +24,17 @@ settings, installation, read-only checks and recovery. Keep credentials,
 session cookies, tokens, account lists and live device settings out of Git
 and issue reports.
 
+### Service limits
+
+The [web daemon drop-in](systemd/hardening/limits.conf) and the
+[verifier unit](nginx/access/catfeeder-access.service) set these ceilings.
+CPU quotas are percentages of one logical CPU. Tasks include threads.
+
+| Service | Memory | CPU | Tasks |
+| --- | ---: | ---: | ---: |
+| Web daemon | 256 MiB | 50% | 64 |
+| Access verifier | 128 MiB | 25% | 32 |
+
 ## Check the running service
 
 Production runs as the non-login `catfeeder` account under the **system**
@@ -32,6 +43,7 @@ on the server without dispensing food or changing the log.
 
 ```bash
 systemctl status nginx catfeeder-access catfeeder --no-pager
+systemctl show catfeeder catfeeder-access -p Id -p MemoryMax -p CPUQuotaPerSecUSec -p TasksMax
 journalctl -u catfeeder.service -n 30 --no-pager
 curl -qfsS -o /dev/null http://127.0.0.1:8000/times
 ```
