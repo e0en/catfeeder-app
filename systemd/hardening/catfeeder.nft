@@ -1,0 +1,13 @@
+# Replace only this table, atomically. Leave other users and firewall rules alone.
+destroy table inet catfeeder_egress
+table inet catfeeder_egress {
+    chain output {
+        type filter hook output priority filter; policy accept;
+        meta skuid "catfeeder" jump daemon
+    }
+    chain daemon {
+        tcp sport 8000 ct direction reply accept
+        ip daddr @FEEDER_IPV4@ tcp dport 80 accept
+        counter reject with icmpx type admin-prohibited
+    }
+}

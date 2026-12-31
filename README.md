@@ -35,6 +35,18 @@ CPU quotas are percentages of one logical CPU. Tasks include threads.
 | Web daemon | 256 MiB | 50% | 64 |
 | Access verifier | 128 MiB | 25% | 32 |
 
+### Network restrictions
+
+The [nftables rules](systemd/hardening/catfeeder.nft) allow the `catfeeder`
+account to open IP connections only to the feeder on TCP port 80. The
+daemon can still reply on port 8000 to nginx, the local timer and device
+reports. Other users retain their existing network access.
+
+The service loads `/etc/catfeeder-egress.nft` before each start. Keep the
+file root-owned and writable only by root. Inspect the live table with
+`sudo nft list table inet catfeeder_egress`. If a firewall reload removes
+it, run `sudo nft -f /etc/catfeeder-egress.nft` to restore the restriction.
+
 ## Check the running service
 
 Production runs as the non-login `catfeeder` account under the **system**
@@ -121,11 +133,11 @@ older entries outside the chosen window. SQLite can reuse the freed pages.
 | `/opt/catfeeder/catfeeder/secret.py` | Device URL and database path derived from systemd's `STATE_DIRECTORY` |
 | `/var/lib/catfeeder/feed_times.db` | Live database, writable by the service account |
 
-The sandbox hides home directories and makes the application read-only.
-The IP allowlist permits loopback traffic for nginx and the feeder's IPv4
-address for commands and incoming log requests. If the DHCP reservation
-changes, update `ENDPOINT` in the installed and local configurations and
-`IPAddressAllow` in the installed unit. Keep the loopback entry.
+If the feeder's DHCP reservation changes, update `ENDPOINT` in the installed
+and local configurations, `IPAddressAllow` in the installed unit and the
+destination in `/etc/catfeeder-egress.nft`. Keep the loopback entry for nginx.
+Check the rules with `sudo nft --check -f /etc/catfeeder-egress.nft` before
+reloading systemd and restarting the daemon.
 
 Editing the checkout or restarting the service alone will not deploy a change.
 For an application-only update, run the checks below, back up the live database
