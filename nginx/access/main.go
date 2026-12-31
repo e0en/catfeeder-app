@@ -47,10 +47,6 @@ func main() {
 	if err != nil {
 		log.Fatal(err)
 	}
-	// nginx workers run under a separate user. Only the service can replace the socket.
-	if err := os.Chmod(socket, 0666); err != nil {
-		log.Fatal(err)
-	}
 	server := http.Server{Handler: authorize(aud, keys.Keyfunc), ReadHeaderTimeout: 5 * time.Second, MaxHeaderBytes: 16384}
 	log.Fatal(server.Serve(listener))
 }

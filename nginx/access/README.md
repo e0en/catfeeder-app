@@ -26,7 +26,10 @@ nginx removes cookies and the assertion before forwarding requests to the
 daemon. Missing or invalid tokens return 403. If the verifier is unavailable,
 nginx returns a server error and does not forward the request. The
 [systemd unit](catfeeder-access.service) runs the verifier under a dynamic
-account separate from the web daemon.
+account separate from the web daemon. The socket mode is `0660` and its
+directory mode is `0750`. Both use the nginx worker group `http`. The
+installer checks for a 403 response as the nginx worker user `http`.
+Other unprivileged users should get a socket permission error.
 
 ## Install or update
 
@@ -34,7 +37,8 @@ Run from the repository root with Go, Bash, curl and sudo. The installer
 expects nginx with the HTTP auth request module and the existing feeder
 location shown in [install.sh](install.sh) or its installed include.
 For another deployment, first review the issuer in `main.go` and the
-allowed browser origin in `catfeeder/app.py`.
+allowed browser origin in `catfeeder/app.py`. Check the worker user and
+group before installing on a distribution with different nginx defaults.
 
 ```sh
 bash nginx/access/install.sh

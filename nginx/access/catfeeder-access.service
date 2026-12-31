@@ -6,6 +6,9 @@ StartLimitIntervalSec=0
 
 [Service]
 DynamicUser=yes
+Group=http
+RuntimeDirectoryMode=0750
+UMask=0117
 RuntimeDirectory=catfeeder-access
 EnvironmentFile=/etc/catfeeder-access.env
 ExecStart=/usr/local/libexec/catfeeder-access

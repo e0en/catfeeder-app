@@ -42,7 +42,7 @@ sudo systemctl daemon-reload
 sudo systemctl enable catfeeder-access.service
 sudo systemctl restart catfeeder-access.service
 for _ in {1..15}; do
-    code=$(curl -qs --max-time 2 --unix-socket /run/catfeeder-access/auth.sock -o /dev/null -w '%{http_code}' http://localhost/ || true)
+    code=$(sudo -u http curl -qs --noproxy '*' --max-time 2 --unix-socket /run/catfeeder-access/auth.sock -o /dev/null -w '%{http_code}' http://localhost/ || true)
     [[ $code == 403 ]] && break
     sleep 1
 done
