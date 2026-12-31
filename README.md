@@ -1,9 +1,28 @@
 # catfeeder-app
 
-FastAPI serves the [feeder controls](https://puppet.2501.dev/cat-feeder/) and
+FastAPI serves the feeder controls under `/cat-feeder/` and
 keeps a SQLite history of web requests and device-reported feeds. A log entry
 records a successful device response or a report from the feeder. It cannot
 confirm that food reached the bowl.
+
+## Production security
+
+| Layer | Protection in production |
+| --- | --- |
+| Cloudflare Access | Google sign-in and an allowlist of individual email addresses protect the feeder path and its children. |
+| nginx | Before proxying a request, nginx asks a separate service to verify the signed Access token. Direct requests without a valid token receive 403. |
+| Web daemon | A dedicated system account runs the app with no Linux capabilities, read-only application files, private temporary storage and a private database directory. |
+| Local network | systemd denies IP traffic except loopback and the feeder address. The device reports physical button presses directly to port 8000 without a browser login. |
+
+Keep port 8000 off the public Internet. Requests to that port skip both
+Cloudflare and nginx. The network rule trusts the device address and local
+processes. The verifier fetches signing keys independently so the daemon
+needs no Internet access.
+
+See [Cloudflare Access at the origin](nginx/access/README.md) for policy
+settings, installation, read-only checks and recovery. Keep credentials,
+session cookies, tokens, account lists and live device settings out of Git
+and issue reports.
 
 ## Check the running service
 
@@ -12,13 +31,22 @@ instance of systemd. The old per-user service is disabled. Run these checks
 on the server without dispensing food or changing the log.
 
 ```bash
-systemctl status catfeeder.service --no-pager
+systemctl status nginx catfeeder-access catfeeder --no-pager
 journalctl -u catfeeder.service -n 30 --no-pager
-curl -fsS http://127.0.0.1:8000/times
+curl -qfsS -o /dev/null http://127.0.0.1:8000/times
 ```
 
-nginx forwards `/cat-feeder/` to port 8000. The routes below are relative
-to that public prefix or to the local server root.
+Never use `/feed`, `/log`, or the device URL as a health check. If a web
+request times out, check the bowl before retrying. The motor may have run.
+
+## API in this checkout
+
+**The production daemon and firmware still use GET for feed commands and
+device reports.** The POST routes, duplicate suppression, browser protections
+and device report checks below require a coordinated upgrade. Installing
+the Access verifier leaves both the daemon and firmware unchanged.
+
+Routes are relative to `/cat-feeder/` on nginx or `/` on the local daemon.
 
 | Route | Effect |
 | --- | --- |
@@ -27,10 +55,7 @@ to that public prefix or to the local server root.
 | `POST /feed` | **Run the feeder.** Save a timestamp when the device returns HTTP 200. |
 | `POST /log` | **Device only.** Add a button or scheduled feed record over the LAN. |
 
-Never use `/feed`, `/log`, or the device URL as a health check. If a web
-request times out, check the bowl before retrying. The motor may have run.
-
-## Feed commands
+### Feed commands
 
 Deploy this version together with the matching ESP32 firmware and refresh
 the browser page. Older clients use GET and cannot trigger the new endpoint.
@@ -43,11 +68,12 @@ the last 16 command results in RAM. The single web worker remembers its
 last 16 logged IDs to avoid duplicate rows. Neither cache survives a restart.
 A second click is a **new** command, even after a timeout.
 
-## Browser security
+### Browser security
 
-Public feed requests must carry a single `Origin: https://puppet.2501.dev`
-and the matching Host. Preserve the public Host in nginx. Direct loopback
-requests use the local HTTP origin, including the port. The optional timer
+Public feed requests must carry a single HTTPS `Origin` matching the public
+host configured in `catfeeder/app.py`. Preserve the public Host in nginx.
+Direct loopback
+The optional timer
 unit supplies it explicitly. A missing or mismatched origin returns 403
 before the daemon contacts the motor. Origin checks protect browser requests
 but do not authenticate callers.
@@ -57,7 +83,7 @@ Page and API responses use `Cache-Control: no-store`. Static assets keep
 their normal caching behavior. The interactive API documentation is disabled
 because its external scripts would violate the content security policy.
 
-## Device reports
+### Device reports
 
 Update the ESP32 and daemon together. The device sends an empty `POST /log`
 directly to port 8000. Old firmware using GET will no longer record local feeds.
@@ -68,7 +94,7 @@ not device authentication.
 When deploying to an existing host, add `--no-proxy-headers` to Uvicorn's
 installed unit as in the template. Include [the nginx rules](nginx/catfeeder-log.conf)
 in the public server block next to `location /cat-feeder/`. Validate with
-`nginx -t` before reloading. The installer does not modify nginx.
+`nginx -t` before reloading. The daemon installer leaves nginx unchanged.
 
 SQLite retains all records by default. To limit growth, back up the database
 and set `Environment=FEED_RETENTION_DAYS=90` (example) in a systemd service
