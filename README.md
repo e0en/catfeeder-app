@@ -25,7 +25,7 @@ to that public prefix or to the local server root.
 | `GET /` | Show the controls and history. |
 | `GET /times` | Read the last 30 days of records, newest first. |
 | `POST /feed` | **Run the feeder.** Save a timestamp when the device returns HTTP 200. |
-| `GET /log` | **Add a record.** The device calls this after a button or scheduled feed. |
+| `POST /log` | **Device only.** Add a button or scheduled feed record over the LAN. |
 
 Never use `/feed`, `/log`, or the device URL as a health check. If a web
 request times out, check the bowl before retrying. The motor may have run.
@@ -42,6 +42,24 @@ a single `Idempotency-Key` header. The daemon forwards it to the device's
 the last 16 command results in RAM. The single web worker remembers its
 last 16 logged IDs to avoid duplicate rows. Neither cache survives a restart.
 A second click is a **new** command, even after a timeout.
+
+## Device reports
+
+Update the ESP32 and daemon together. The device sends an empty `POST /log`
+directly to port 8000. Old firmware using GET will no longer record local feeds.
+The daemon checks the TCP peer against the IPv4 address in `ENDPOINT` and
+rejects browser origins and forwarding headers. This is an IP restriction,
+not device authentication.
+
+When deploying to an existing host, add `--no-proxy-headers` to Uvicorn's
+installed unit as in the template. Include [the nginx rules](nginx/catfeeder-log.conf)
+in the public server block next to `location /cat-feeder/`. Validate with
+`nginx -t` before reloading. The installer does not modify nginx.
+
+SQLite retains all records by default. To limit growth, back up the database
+and set `Environment=FEED_RETENTION_DAYS=90` (example) in a systemd service
+override. The minimum is 30 days. With this option each new record removes
+older entries outside the chosen window. SQLite can reuse the freed pages.
 
 ## Production files and updates
 

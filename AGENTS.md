@@ -36,7 +36,7 @@ static/              Frontend assets (HTML, CSS, JS)
 **Endpoints:**
 - `GET /` - Serves index.html
 - `POST /feed` - Requires a UUID v4 Idempotency-Key, triggers hardware and logs completion
-- `GET /log` - Logs timestamp without triggering feeder
+- `POST /log` - Logs a direct report from the configured device IP only
 - `GET /times` - Returns all logged feed times (newest first)
 
 **Data flow:** Frontend button → `/feed` endpoint → HTTP POST with the same key to hardware → write to SQLite → return success

@@ -38,7 +38,9 @@ async def check(state: Path) -> None:
         with patch.object(secret, "ENDPOINT", endpoint), socket.socket() as sock:
             sock.bind(("127.0.0.1", 0))
             url = f"http://127.0.0.1:{sock.getsockname()[1]}"
-            config = uvicorn.Config("catfeeder.app:app", log_level="warning")
+            config = uvicorn.Config(
+                "catfeeder.app:app", log_level="warning", proxy_headers=False
+            )
             server = uvicorn.Server(config)
             task = asyncio.create_task(server.serve(sockets=[sock]))
             try:
@@ -52,16 +54,21 @@ async def check(state: Path) -> None:
                     ) as client:
                         async with client.get("/") as page:
                             assert "feedButton" in await page.text()
+                        async with client.post(
+                            "/log",
+                            headers={"X-Forwarded-For": "127.0.0.1"},
+                            raise_for_status=False,
+                        ) as blocked:
+                            assert blocked.status == 403
                         headers = {"Idempotency-Key": str(uuid4())}
-                        for count, method, route in [
-                            (1, "POST", "/feed"),
-                            (1, "POST", "/feed"),
-                            (2, "GET", "/log"),
+                        for count, route in [
+                            (1, "/feed"),
+                            (1, "/feed"),
+                            (2, "/log"),
                         ]:
-                            async with client.request(
-                                method,
+                            async with client.post(
                                 route,
-                                headers=headers if method == "POST" else None,
+                                headers=headers if route == "/feed" else None,
                             ) as response:
                                 assert response.status == 200
                             async with client.get("/times") as log:

@@ -3,7 +3,7 @@ from collections import deque
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
-from urllib.parse import urljoin
+from urllib.parse import urljoin, urlsplit
 from uuid import UUID
 
 import aiohttp
@@ -12,7 +12,7 @@ from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
 from catfeeder import secret
-from catfeeder.database import FeedRepository, feed_repository
+from catfeeder.database import HISTORY_DAYS, FeedRepository, feed_repository
 from catfeeder.http_client import HttpClient, http_client
 
 STATIC_DIR = "static"
@@ -96,8 +96,30 @@ async def send_feed(key: str) -> None:
     raise HTTPException(status_code=status, detail=detail)
 
 
-@app.get("/log")
-async def add_log():
+def is_direct_request(request: Request, host: str | None) -> bool:
+    # Uvicorn must keep the socket peer (--no-proxy-headers).
+    return (
+        request.client is not None
+        and request.client.host == host
+        and not any(
+            name in request.headers
+            for name in (
+                "forwarded",
+                "x-forwarded-for",
+                "x-real-ip",
+                "x-forwarded-proto",
+            )
+        )
+    )
+
+
+@app.post("/log", include_in_schema=False)
+async def add_log(request: Request):
+    if (
+        not is_direct_request(request, urlsplit(secret.ENDPOINT).hostname)
+        or "origin" in request.headers
+    ):
+        raise HTTPException(HTTPStatus.FORBIDDEN)
     await write_log()
     return {}
 
@@ -107,12 +129,9 @@ async def write_log():
     await _feed_repo.insert(now)
 
 
-DAYS_IN_MONTH = 30
-
-
 @app.get("/times")
 async def get_times():
-    cutoff = datetime.now(tz=UTC) - timedelta(days=DAYS_IN_MONTH)
+    cutoff = datetime.now(tz=UTC) - timedelta(days=HISTORY_DAYS)
     times = await _feed_repo.get_since(cutoff.isoformat())
     return {"feed_times": times}
 

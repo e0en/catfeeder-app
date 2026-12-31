@@ -1,4 +1,5 @@
 from http import HTTPStatus
+from unittest.mock import patch
 from uuid import uuid4
 
 import aiohttp
@@ -130,10 +131,36 @@ async def test_log_adds_feed_time(
     client: httpx.AsyncClient,
     mock_repo: MockFeedRepository,
 ) -> None:
-    response = await client.get("/log")
+    with patch.object(app_module.secret, "ENDPOINT", "http://127.0.0.1/"):
+        response = await client.post("/log")
 
     assert response.status_code == HTTPStatus.OK
     assert len(mock_repo.feeds) == 1
+
+
+@pytest.mark.asyncio
+async def test_log_requires_a_direct_device_post(
+    client: httpx.AsyncClient, mock_repo: MockFeedRepository, mock_http: MockHttpClient
+) -> None:
+    with patch.object(app_module.secret, "ENDPOINT", "http://192.0.2.1/"):
+        assert (await client.post("/log")).status_code == 403
+        assert (
+            await client.post("/log", headers={"X-Forwarded-For": "192.0.2.1"})
+        ).status_code == 403
+    with patch.object(app_module.secret, "ENDPOINT", "http://127.0.0.1/"):
+        assert (await client.get("/log")).status_code == 405
+        for name in (
+            "Forwarded",
+            "X-Forwarded-For",
+            "X-Real-IP",
+            "X-Forwarded-Proto",
+            "Origin",
+        ):
+            assert (
+                await client.post("/log", headers={name: "127.0.0.1"})
+            ).status_code == 403
+    assert mock_repo.feeds == []
+    assert mock_http.calls == []
 
 
 @freeze_time(FROZEN_TIME, real_asyncio=True)
