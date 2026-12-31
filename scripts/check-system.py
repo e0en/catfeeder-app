@@ -60,7 +60,7 @@ async def check(state: Path) -> None:
                             raise_for_status=False,
                         ) as blocked:
                             assert blocked.status == 403
-                        headers = {"Idempotency-Key": str(uuid4())}
+                        headers = {"Origin": url, "Idempotency-Key": str(uuid4())}
                         for count, route in [
                             (1, "/feed"),
                             (1, "/feed"),

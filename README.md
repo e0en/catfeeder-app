@@ -43,6 +43,20 @@ the last 16 command results in RAM. The single web worker remembers its
 last 16 logged IDs to avoid duplicate rows. Neither cache survives a restart.
 A second click is a **new** command, even after a timeout.
 
+## Browser security
+
+Public feed requests must carry a single `Origin: https://puppet.2501.dev`
+and the matching Host. Preserve the public Host in nginx. Direct loopback
+requests use the local HTTP origin, including the port. The optional timer
+unit supplies it explicitly. A missing or mismatched origin returns 403
+before the daemon contacts the motor. Origin checks protect browser requests
+but do not authenticate callers.
+
+The page loads scripts and styles from its own origin and cannot be framed.
+Page and API responses use `Cache-Control: no-store`. Static assets keep
+their normal caching behavior. The interactive API documentation is disabled
+because its external scripts would violate the content security policy.
+
 ## Device reports
 
 Update the ESP32 and daemon together. The device sends an empty `POST /log`

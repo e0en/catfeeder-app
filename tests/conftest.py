@@ -56,6 +56,6 @@ async def client(
     app_module.set_dependencies(http=mock_http, repo=mock_repo)
     transport = httpx.ASGITransport(app=app_module.app)
     async with httpx.AsyncClient(
-        transport=transport, base_url="http://testserver"
+        transport=transport, base_url="https://puppet.2501.dev"
     ) as c:
         yield c

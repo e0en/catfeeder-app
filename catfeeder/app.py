@@ -10,6 +10,8 @@ import aiohttp
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
+from starlette.middleware.base import RequestResponseEndpoint
+from starlette.responses import Response
 
 from catfeeder import secret
 from catfeeder.database import HISTORY_DAYS, FeedRepository, feed_repository
@@ -41,8 +43,38 @@ async def lifespan(_: FastAPI):
     yield
 
 
-app = FastAPI(lifespan=lifespan)
+app = FastAPI(lifespan=lifespan, docs_url=None, redoc_url=None)
 app.mount(STATIC_ROUTE, StaticFiles(directory=STATIC_DIR), name="static")
+
+
+@app.middleware("http")
+async def browser_headers(
+    request: Request, call_next: RequestResponseEndpoint
+) -> Response:
+    response = await call_next(request)
+    response.headers["Content-Security-Policy"] = (
+        "default-src 'none'; script-src 'self'; style-src 'self'; connect-src 'self'; "
+        "base-uri 'none'; form-action 'none'; frame-ancestors 'none'"
+    )
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    if not request.scope["path"].startswith(f"{STATIC_ROUTE}/"):
+        response.headers["Cache-Control"] = "no-store"
+    return response
+
+
+def valid_feed_origin(request: Request) -> bool:
+    origins = request.headers.getlist("origin")
+    host = request.headers.get("host", "")
+    if host == "puppet.2501.dev":
+        return origins == ["https://puppet.2501.dev"]
+    # A local browser or the timer can call Uvicorn directly, never via nginx.
+    return (
+        is_direct_request(request, "127.0.0.1")
+        and host.partition(":")[0] in {"localhost", "127.0.0.1"}
+        and origins == [f"http://{host}"]
+    )
 
 
 # One device and one Uvicorn worker. Never queue a second feed behind a slow one.
@@ -52,6 +84,8 @@ _logged: deque[UUID] = deque(maxlen=16)
 
 @app.post("/feed")
 async def feed(request: Request):
+    if not valid_feed_origin(request):
+        raise HTTPException(HTTPStatus.FORBIDDEN, "허용되지 않은 요청")
     keys = request.headers.getlist("idempotency-key")
     try:
         key = UUID(keys[0]) if len(keys) == 1 else None

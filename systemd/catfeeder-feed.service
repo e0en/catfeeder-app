@@ -3,4 +3,4 @@ Description=Trigger cat feeder
 
 [Service]
 Type=oneshot
-ExecStart=/usr/bin/sh -c 'exec /usr/bin/curl -fsS -X POST -H "Idempotency-Key: $$(cat /proc/sys/kernel/random/uuid)" http://127.0.0.1:8000/feed'
+ExecStart=/usr/bin/sh -c 'exec /usr/bin/curl -fsS -X POST -H "Origin: http://127.0.0.1:8000" -H "Idempotency-Key: $$(cat /proc/sys/kernel/random/uuid)" http://127.0.0.1:8000/feed'
