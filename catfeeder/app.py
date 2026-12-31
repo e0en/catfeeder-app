@@ -48,27 +48,22 @@ async def feed():
     except TimeoutError as error:
         raise HTTPException(
             status_code=HTTPStatus.GATEWAY_TIMEOUT,
-            detail=(
-                "급식기 응답 시간이 초과되었습니다. "
-                "급식기의 전원과 네트워크 연결을 확인한 후 다시 시도하세요."
-            ),
+            detail="급식기 응답 지연",
         ) from error
     except aiohttp.ClientConnectionError as error:
         raise HTTPException(
             status_code=HTTPStatus.SERVICE_UNAVAILABLE,
-            detail=(
-                "급식기에 연결할 수 없습니다. "
-                "급식기의 전원과 네트워크 연결을 확인한 후 다시 시도하세요."
-            ),
+            detail="급식기 연결 실패",
         ) from error
 
     if status == HTTPStatus.OK:
         await write_log()
         return {}
-    raise HTTPException(
-        status_code=status,
-        detail=f"급식기가 HTTP {status} 응답을 반환했습니다. 급식 요청이 완료되지 않았습니다.",
-    )
+    detail = {
+        HTTPStatus.CONFLICT: "이미 급식 중",
+        HTTPStatus.SERVICE_UNAVAILABLE: "급식기 작동 불가",
+    }.get(status, f"급식 실패 (HTTP {status})")
+    raise HTTPException(status_code=status, detail=detail)
 
 
 @app.get("/log")

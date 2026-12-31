@@ -35,6 +35,7 @@ async def test_feed_failure_returns_error(
     response = await client.get("/feed")
 
     assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
+    assert response.json()["detail"] == "급식기 작동 불가"
     assert len(mock_repo.feeds) == 0
 
 
@@ -49,7 +50,7 @@ async def test_feed_connection_failure_does_not_log(
     response = await client.get("/feed")
 
     assert response.status_code == HTTPStatus.SERVICE_UNAVAILABLE
-    assert "전원과 네트워크 연결" in response.json()["detail"]
+    assert response.json()["detail"] == "급식기 연결 실패"
     assert mock_repo.feeds == []
 
 
@@ -64,22 +65,31 @@ async def test_feed_timeout_does_not_log(
     response = await client.get("/feed")
 
     assert response.status_code == HTTPStatus.GATEWAY_TIMEOUT
-    assert "응답 시간이 초과" in response.json()["detail"]
+    assert response.json()["detail"] == "급식기 응답 지연"
     assert mock_repo.feeds == []
 
 
 @pytest.mark.asyncio
+@pytest.mark.parametrize(
+    ("status", "message"),
+    [
+        (HTTPStatus.CONFLICT, "이미 급식 중"),
+        (HTTPStatus.BAD_GATEWAY, "급식 실패 (HTTP 502)"),
+    ],
+)
 async def test_feed_device_http_error_does_not_log(
+    status: HTTPStatus,
+    message: str,
     client: httpx.AsyncClient,
     mock_http: MockHttpClient,
     mock_repo: MockFeedRepository,
 ) -> None:
-    mock_http.status = HTTPStatus.BAD_GATEWAY
+    mock_http.status = status
 
     response = await client.get("/feed")
 
-    assert response.status_code == HTTPStatus.BAD_GATEWAY
-    assert "HTTP 502" in response.json()["detail"]
+    assert response.status_code == status
+    assert response.json()["detail"] == message
     assert mock_repo.feeds == []
 
 
