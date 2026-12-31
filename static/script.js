@@ -35,7 +35,7 @@ async function updateFeedTimes() {
 
 async function getErrorMessage(response) {
   const body = await response.json().catch(() => null);
-  return typeof body?.detail === 'string' ? body.detail : '급식 실패';
+  return typeof body?.detail === 'string' ? body.detail : '급식 여부 미확인';
 }
 
 async function requestFeed() {
@@ -44,14 +44,19 @@ async function requestFeed() {
   button.disabled = true;
   statusLine.textContent = '';
   try {
-    const response = await fetch('./feed', { cache: 'no-store' });
+    const response = await fetch('./feed', {
+      method: 'POST',
+      headers: { 'Idempotency-Key': crypto.randomUUID() },
+      redirect: 'error',
+      cache: 'no-store',
+    });
     if (!response.ok) {
       statusLine.textContent = await getErrorMessage(response);
       return;
     }
     void updateFeedTimes();
   } catch {
-    statusLine.textContent = '서버 연결 실패';
+    statusLine.textContent = '급식 여부 미확인';
   } finally {
     button.disabled = false;
   }

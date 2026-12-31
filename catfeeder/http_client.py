@@ -9,14 +9,20 @@ REQUEST_TIMEOUT = aiohttp.ClientTimeout(total=REQUEST_TIMEOUT_SECONDS)
 
 
 class HttpClient(Protocol):
-    async def get(self, url: str) -> int:
-        """Perform GET request and return status code."""
+    async def post_feed(self, url: str, key: str) -> int:
+        """Send one keyed feed command without following redirects."""
         ...
 
 
 class AiohttpClient:
-    async def get(self, url: str) -> int:
-        async with aiohttp.request("GET", url, timeout=REQUEST_TIMEOUT) as response:
+    async def post_feed(self, url: str, key: str) -> int:
+        async with aiohttp.request(
+            "POST",
+            url,
+            headers={"Idempotency-Key": key},
+            allow_redirects=False,
+            timeout=REQUEST_TIMEOUT,
+        ) as response:
             return response.status
 
 

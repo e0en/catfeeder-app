@@ -7,6 +7,7 @@ import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 from unittest.mock import patch
+from uuid import uuid4
 
 import aiohttp
 import uvicorn
@@ -51,12 +52,23 @@ async def check(state: Path) -> None:
                     ) as client:
                         async with client.get("/") as page:
                             assert "feedButton" in await page.text()
-                        for count, route in enumerate(("/feed", "/log"), 1):
-                            async with client.get(route) as response:
+                        headers = {"Idempotency-Key": str(uuid4())}
+                        for count, method, route in [
+                            (1, "POST", "/feed"),
+                            (1, "POST", "/feed"),
+                            (2, "GET", "/log"),
+                        ]:
+                            async with client.request(
+                                method,
+                                route,
+                                headers=headers if method == "POST" else None,
+                            ) as response:
                                 assert response.status == 200
                             async with client.get("/times") as log:
                                 assert len((await log.json())["feed_times"]) == count
-                        assert len(calls) == 1 and calls[0].startswith(b"GET / HTTP/")
+                        assert len(calls) == 1 and calls[0].startswith(
+                            b"POST /feed HTTP/"
+                        )
             finally:
                 server.should_exit = True
                 await task

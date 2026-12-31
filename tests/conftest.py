@@ -1,5 +1,5 @@
-from http import HTTPStatus
 from collections.abc import AsyncGenerator
+from http import HTTPStatus
 
 import httpx
 import pytest
@@ -12,10 +12,10 @@ class MockHttpClient:
     def __init__(self, status: int = HTTPStatus.OK) -> None:
         self.status = status
         self.error: Exception | None = None
-        self.calls: list[str] = []
+        self.calls: list[tuple[str, str]] = []
 
-    async def get(self, url: str) -> int:
-        self.calls.append(url)
+    async def post_feed(self, url: str, key: str) -> int:
+        self.calls.append((url, key))
         if self.error is not None:
             raise self.error
         return self.status
@@ -52,6 +52,7 @@ async def client(
     mock_http: MockHttpClient,
     mock_repo: MockFeedRepository,
 ) -> AsyncGenerator[httpx.AsyncClient, None]:
+    app_module._logged.clear()
     app_module.set_dependencies(http=mock_http, repo=mock_repo)
     transport = httpx.ASGITransport(app=app_module.app)
     async with httpx.AsyncClient(

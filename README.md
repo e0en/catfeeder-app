@@ -24,11 +24,24 @@ to that public prefix or to the local server root.
 | --- | --- |
 | `GET /` | Show the controls and history. |
 | `GET /times` | Read the last 30 days of records, newest first. |
-| `GET /feed` | **Run the feeder.** Save a timestamp when the device returns HTTP 200. |
+| `POST /feed` | **Run the feeder.** Save a timestamp when the device returns HTTP 200. |
 | `GET /log` | **Add a record.** The device calls this after a button or scheduled feed. |
 
 Never use `/feed`, `/log`, or the device URL as a health check. If a web
 request times out, check the bowl before retrying. The motor may have run.
+
+## Feed commands
+
+Deploy this version together with the matching ESP32 firmware and refresh
+the browser page. Older clients use GET and cannot trigger the new endpoint.
+If the optional user timer is installed, update its service file as well.
+
+Each button press or timer invocation generates a new UUID v4. Send it in
+a single `Idempotency-Key` header. The daemon forwards it to the device's
+`POST /feed` without redirecting or automatically retrying. The device caches
+the last 16 command results in RAM. The single web worker remembers its
+last 16 logged IDs to avoid duplicate rows. Neither cache survives a restart.
+A second click is a **new** command, even after a timeout.
 
 ## Production files and updates
 

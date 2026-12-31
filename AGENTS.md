@@ -35,10 +35,10 @@ static/              Frontend assets (HTML, CSS, JS)
 
 **Endpoints:**
 - `GET /` - Serves index.html
-- `GET /feed` - Triggers hardware feeder and logs timestamp
+- `POST /feed` - Requires a UUID v4 Idempotency-Key, triggers hardware and logs completion
 - `GET /log` - Logs timestamp without triggering feeder
 - `GET /times` - Returns all logged feed times (newest first)
 
-**Data flow:** Frontend button → `/feed` endpoint → HTTP GET to hardware → write to SQLite → return success
+**Data flow:** Frontend button → `/feed` endpoint → HTTP POST with the same key to hardware → write to SQLite → return success
 
 **Database:** Single table `feeds` with `time` column storing ISO 8601 UTC timestamps. Created on app startup via lifespan context manager.

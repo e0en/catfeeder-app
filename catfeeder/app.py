@@ -1,9 +1,13 @@
+import asyncio
+from collections import deque
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
+from urllib.parse import urljoin
+from uuid import UUID
 
 import aiohttp
-from fastapi import FastAPI, HTTPException
+from fastapi import FastAPI, HTTPException, Request
 from fastapi.responses import FileResponse
 from fastapi.staticfiles import StaticFiles
 
@@ -41,24 +45,50 @@ app = FastAPI(lifespan=lifespan)
 app.mount(STATIC_ROUTE, StaticFiles(directory=STATIC_DIR), name="static")
 
 
-@app.get("/feed")
-async def feed():
+# One device and one Uvicorn worker. Never queue a second feed behind a slow one.
+_feeding = asyncio.Lock()
+_logged: deque[UUID] = deque(maxlen=16)
+
+
+@app.post("/feed")
+async def feed(request: Request):
+    keys = request.headers.getlist("idempotency-key")
     try:
-        status = await _http_client.get(secret.ENDPOINT)
-    except TimeoutError as error:
-        raise HTTPException(
-            status_code=HTTPStatus.GATEWAY_TIMEOUT,
-            detail="급식기 응답 지연",
-        ) from error
-    except aiohttp.ClientConnectionError as error:
+        key = UUID(keys[0]) if len(keys) == 1 else None
+    except ValueError:
+        key = None
+    if key is None or key.version != 4 or str(key) != keys[0].lower():
+        raise HTTPException(HTTPStatus.BAD_REQUEST, "잘못된 요청 ID")
+
+    if key in _logged:
+        return {}
+    if _feeding.locked():
+        raise HTTPException(HTTPStatus.CONFLICT, "이미 급식 중")
+    async with _feeding:
+        await send_feed(str(key))
+        await write_log()
+        _logged.append(key)
+    return {}
+
+
+async def send_feed(key: str) -> None:
+    try:
+        status = await _http_client.post_feed(urljoin(secret.ENDPOINT, "/feed"), key)
+    except aiohttp.ClientConnectorError as error:
         raise HTTPException(
             status_code=HTTPStatus.SERVICE_UNAVAILABLE,
             detail="급식기 연결 실패",
         ) from error
+    except (TimeoutError, aiohttp.ClientError) as error:
+        raise HTTPException(
+            status_code=HTTPStatus.GATEWAY_TIMEOUT,
+            detail="급식 여부 미확인",
+        ) from error
 
     if status == HTTPStatus.OK:
-        await write_log()
-        return {}
+        return
+    if status < 400:
+        raise HTTPException(HTTPStatus.BAD_GATEWAY, "급식 여부 미확인")
     detail = {
         HTTPStatus.CONFLICT: "이미 급식 중",
         HTTPStatus.SERVICE_UNAVAILABLE: "급식기 작동 불가",

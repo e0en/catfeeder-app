@@ -26,12 +26,17 @@ function harness(outcomes) {
     getElementById(id) { return { feedButton: button, feedStatus: status, log }[id]; },
     createElement() { return { textContent: '' }; },
   };
-  const fetch = url => {
+  const fetch = (url, options) => {
+    if (url === './feed') {
+      assert.equal(options.method, 'POST');
+      assert.equal(options.redirect, 'error');
+      assert.match(options.headers['Idempotency-Key'], /^[a-f0-9-]{36}$/);
+    }
     calls.push(url);
     const outcome = outcomes.shift();
     return outcome instanceof Error ? Promise.reject(outcome) : outcome;
   };
-  vm.runInNewContext(source, { document, fetch, ago: () => 'now', Error });
+  vm.runInNewContext(source, { document, fetch, crypto: require('node:crypto'), ago: () => 'now', Error });
   return { button, status, log, calls };
 }
 
@@ -55,7 +60,7 @@ function harness(outcomes) {
   await flush();
   await network.button.handler();
   assert.equal(network.button.disabled, false);
-  assert.equal(network.status.textContent, '서버 연결 실패');
+  assert.equal(network.status.textContent, '급식 여부 미확인');
   assert.equal(network.calls.filter(url => url === './times').length, 1);
 
   let resolveInitial, resolveRefresh;
@@ -95,7 +100,7 @@ function harness(outcomes) {
   ]);
   await flush();
   await fallback.button.handler();
-  assert.equal(fallback.status.textContent, '급식 실패');
+  assert.equal(fallback.status.textContent, '급식 여부 미확인');
 })().catch(error => { console.error(error); process.exit(1); });
 """
 
