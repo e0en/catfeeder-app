@@ -1,0 +1,43 @@
+[Unit]
+Description=Audit installed cat feeder dependencies
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=oneshot
+# Exit 1 means a complete scan with findings. Exit 2 means incomplete.
+SuccessExitStatus=1
+DynamicUser=yes
+# The installed Python runtime is root:catfeeder, mode 0750.
+SupplementaryGroups=catfeeder
+InaccessiblePaths=/opt/catfeeder/catfeeder /opt/catfeeder/static /var/lib/catfeeder
+InaccessiblePaths=-/etc/catfeeder-access.env -/run/catfeeder-access
+RuntimeDirectory=catfeeder-audit
+RuntimeDirectoryMode=0700
+WorkingDirectory=/run/catfeeder-audit
+Environment=HOME=/run/catfeeder-audit XDG_CACHE_HOME=/run/catfeeder-audit/.cache
+Environment=PATH=/opt/catfeeder-audit/bin:/opt/catfeeder-audit/venv/bin:/usr/bin
+Environment=PYTHONDONTWRITEBYTECODE=1 GOMAXPROCS=2 TOKIO_WORKER_THREADS=2
+ExecStart=/usr/bin/bash /opt/catfeeder-audit/audit-system.sh
+TimeoutStartSec=15min
+MemoryMax=512M
+TasksMax=64
+CPUQuota=50%
+Nice=10
+UMask=0077
+
+NoNewPrivileges=yes
+CapabilityBoundingSet=
+ProtectSystem=strict
+ProtectHome=yes
+PrivateTmp=yes
+PrivateDevices=yes
+ProtectKernelTunables=yes
+ProtectKernelModules=yes
+ProtectKernelLogs=yes
+ProtectControlGroups=yes
+ProtectProc=invisible
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX AF_NETLINK
+RestrictNamespaces=yes
+RestrictSUIDSGID=yes
+LockPersonality=yes

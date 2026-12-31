@@ -177,10 +177,25 @@ If the update fails, restore the previous application files and unit, then
 reload and restart. The checkout's `feed_times.db` contains only pre-migration
 history. Restoring it would discard newer records.
 
+## Dependency audits
+
+The [GitHub workflow](.github/workflows/security.yml) runs `uv audit --locked`
+and `govulncheck` on the verifier source in parallel. It checks pull requests,
+relevant pushes to main, manual runs and a daily schedule at 04:17 Korea time.
+[Dependabot](.github/dependabot.yml) checks uv, Go modules and GitHub Actions
+weekly and groups minor and patch updates by ecosystem. Review changes and
+test before merging. Neither job deploys code.
+
+The [host audit](systemd/audit/README.md) checks what is installed, including
+the web daemon's separate Python runtime, the compiled Access verifier and
+Arch Linux packages. Check both reports after an update. A clean lockfile
+does not establish which versions are running on the host.
+
 ## Development and checks
 
-Use uv-managed Python, Node.js for the UI tests, and systemd for the package
-check. In a fresh checkout, create the Git-ignored `catfeeder/secret.py`.
+Use uv-managed Python, Node.js for UI tests, Bash, jq and GNU coreutils for
+audit tests, and systemd for the package check. In a fresh checkout, create
+the Git-ignored `catfeeder/secret.py`.
 This example uses a documentation-only IPv4 address.
 
 ```python
