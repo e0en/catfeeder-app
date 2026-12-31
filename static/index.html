@@ -1,21 +1,20 @@
-<!DOCTYPE html>
+<!doctype html>
 <html lang="en">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Cat feeder</title>
-    <link rel="stylesheet" href="./static/styles.css?v=b565a16">
-    <script src="./static/tineAgo.min.js"></script>
-</head>
-<body>
-  <div class="wrapper">
-    <button id="feedButton">Feed!</button>
-    <p id="feedStatus" class="feed-status" aria-live="polite"></p>
-    <div class="footer">
-      <h2>Feed Log</h2>
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Feed Log</title>
+    <link rel="stylesheet" href="./static/styles.css?v=feed-log-9" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>Feed Log</h1>
+        <button id="feedButton">Feed</button>
+      </header>
       <ul id="log"></ul>
-    </div>
-  </div>
-  <script src="./static/script.js?v=feed-post-1"></script>
-</body>
+      <p id="feedStatus" role="status"></p>
+    </main>
+    <script src="./static/script.js?v=feed-log-8"></script>
+  </body>
 </html>

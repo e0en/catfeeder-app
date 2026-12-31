@@ -1,5 +1,5 @@
 import asyncio
-from collections import deque
+from collections import OrderedDict
 from contextlib import asynccontextmanager
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
@@ -79,7 +79,7 @@ def valid_feed_origin(request: Request) -> bool:
 
 # One device and one Uvicorn worker. Never queue a second feed behind a slow one.
 _feeding = asyncio.Lock()
-_logged: deque[UUID] = deque(maxlen=16)
+_logged: OrderedDict[UUID, str] = OrderedDict()
 
 
 @app.post("/feed")
@@ -95,14 +95,16 @@ async def feed(request: Request):
         raise HTTPException(HTTPStatus.BAD_REQUEST, "잘못된 요청 ID")
 
     if key in _logged:
-        return {}
+        return {"feed_time": _logged[key]}
     if _feeding.locked():
         raise HTTPException(HTTPStatus.CONFLICT, "이미 급식 중")
     async with _feeding:
         await send_feed(str(key))
-        await write_log()
-        _logged.append(key)
-    return {}
+        feed_time = await write_log()
+        _logged[key] = feed_time
+        if len(_logged) > 16:
+            _logged.popitem(last=False)
+    return {"feed_time": feed_time}
 
 
 async def send_feed(key: str) -> None:
@@ -158,9 +160,10 @@ async def add_log(request: Request):
     return {}
 
 
-async def write_log():
+async def write_log() -> str:
     now = datetime.now(tz=UTC).isoformat()
     await _feed_repo.insert(now)
+    return now
 
 
 @app.get("/times")

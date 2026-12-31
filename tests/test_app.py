@@ -39,7 +39,9 @@ async def test_replay_after_lost_response(
     assert not mock_repo.feeds
     mock_http.error = None
     for _ in range(2):
-        assert (await client.post("/feed", headers=headers)).status_code == 200
+        response = await client.post("/feed", headers=headers)
+        assert response.status_code == 200
+        assert response.json()["feed_time"] == mock_repo.feeds[0]
     assert len(mock_http.calls) == 2
     assert mock_http.calls[0] == mock_http.calls[1]
     url, sent_key = mock_http.calls[0]
